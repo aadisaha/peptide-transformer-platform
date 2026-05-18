@@ -1,0 +1,8 @@
+# Optional: public benchmark runners (TDC download + scipy metrics).
+# Install with: pip install -r requirements-benchmarks.txt
+#
+# Note: some PyTDC releases pin an older scikit-learn than main requirements.txt (>=1.8).
+# If pip reports a conflict, use a separate venv for TDC-only experiments or upgrade PyTDC when safe.
+PyTDC>=0.4.4
+scipy>=1.11.0
+openpyxl>=3.1.0

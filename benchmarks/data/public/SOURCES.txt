@@ -1,0 +1,64 @@
+See DIGESTS.md for a broader list of public peptide databases (ingestion roadmap + citations).
+
+Downloaded CSVs in this directory are produced by:
+  python -m peptide_platform.scripts.run_public_benchmarks --suite all --write-state
+  (or subsets: cpp, tox, pepmsnd, ppb, peppcbench, …)
+
+They are gitignored (*.csv) except this file.
+
+1) cpp_plm4cpps_full_combined.csv (default `--cpp-source full`, needs openpyxl)
+   Merged from pLM4CPPs train-style XLSX tables:
+   - https://raw.githubusercontent.com/drkumarnandan/pLM4CPPs/main/dataset/pLM4CPPs_dataset_CPP.xlsx
+   - https://raw.githubusercontent.com/drkumarnandan/pLM4CPPs/main/dataset/pLM4CPPs_dataset_Non-CPP.xlsx
+   Repo: https://github.com/drkumarnandan/pLM4CPPs
+
+1b) cpp_plm4cpps_kelm_combined.csv (`--cpp-source kelm`)
+   Merged from small Kelm CSVs:
+   - https://raw.githubusercontent.com/drkumarnandan/pLM4CPPs/main/dataset/kelm_dataset_CPP.csv
+   - https://raw.githubusercontent.com/drkumarnandan/pLM4CPPs/main/dataset/kelm_dataset_Non-CPP.csv
+   Repo: https://github.com/drkumarnandan/pLM4CPPs
+
+1c) cpp_cppsite3_natural_vs_plm4neg.csv (`--suite cpp` or `all`, unless `--cpp-site3-csv` overrides)
+   Positives: IIITD CPPsite3 natural CPP table (20-AA sequences only):
+   - https://webs.iiitd.edu.in/raghava/cppsite3/Natural_CPP3_download.csv
+   Negatives: subsample from pLM4CPPs non-CPP rows (same repo as 1).
+   Download page: https://webs.iiitd.edu.in/raghava/cppsite3/downloads.php
+
+1d) cpp_cppsite3_non_natural_vs_plm4neg.csv (`--suite cpp` or `all`; state id `cppsite3_non_natural_cpp`)
+   Positives: IIITD CPPsite3 non-natural CPP table — **20-AA rows only** (many entries use X/Z/B/U etc. and are skipped):
+   - https://webs.iiitd.edu.in/raghava/cppsite3/Non_Natural_CPP3_download.csv
+   Negatives: subsample from pLM4CPPs non-CPP rows (same repo as 1).
+
+2) toxipep_0.9_train.csv
+   Parsed from ToxiPep FASTA train split (0.9 similarity threshold):
+   - https://raw.githubusercontent.com/GGCL7/ToxiPep/main/Dataset/0.9/train.txt
+   Repo: https://github.com/GGCL7/ToxiPep — cite the ToxiPep paper when reporting metrics.
+
+3) ppb_ibm_*.csv (`--suite ppb` or `all`)
+   From IBM PeptideGeneralizationBenchmarks (Apache-2.0):
+   - downstream_data/c-binding.csv → ppb_ibm_c_binding.csv
+   - downstream_data/c-cpp.csv → ppb_ibm_c_cpp.csv
+   - downstream_data/c-antibacterial.csv → ppb_ibm_c_antibacterial.csv
+   - downstream_data/c-antiviral.csv → ppb_ibm_c_antiviral.csv
+   Repo: https://github.com/IBM/PeptideGeneralizationBenchmarks
+
+4) pepmsnd_stability_median_t12.csv
+   From PepMSND Dataset.xlsx: label=1 if T1/2 (h) < dataset median (short half-life proxy for instability).
+   - https://raw.githubusercontent.com/hmenghu/PepMSND/main/Dataset/Dataset.xlsx
+   Repo: https://github.com/hmenghu/PepMSND — cite PepMSND / RSC Digital Discovery when reporting metrics.
+
+5) peppcbench_peptides_from_pdb.csv + peppcbench_peptides_vs_plm4neg.csv (`--suite peppcbench` or `all`)
+   Job list: https://raw.githubusercontent.com/zhaisilong/PepPCBench/main/job_list.csv
+   Peptide sequences: RCSB FASTA per PDB (https://www.rcsb.org/fasta/entry/{PDB_ID}); merged with pLM4CPPs non-CPP negatives.
+   Repo: https://github.com/zhaisilong/PepPCBench
+   Optional structure metric: after running PepPCBench `evaluate/cal_dockq.py`, pass the produced CSV to the runner:
+     `--peppcbench-dockq-csv /path/to/af3_dockq.csv`  (or env `PEPPCBENCH_DOCKQ_CSV`).
+
+Committed under benchmarks/data/ (not gitignored):
+
+- mechanism_benchmark_seed.csv — seed peptides + synthetic rows for mechanism_class smoke eval (`--suite mechanism`).
+
+6) Optional: user-pinned CPP benchmark (overrides automatic CPPsite3 proxy for state id cppsite3_cpp)
+   UTF-8 CSV with columns sequence,label (0/1). Pass:
+     python -m peptide_platform.scripts.run_public_benchmarks --suite cpp --cpp-site3-csv /path/to.csv --write-state
+   IIITD CPPsite3: https://webs.iiitd.edu.in/raghava/cppsite3/

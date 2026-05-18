@@ -1,0 +1,29 @@
+{
+  "embedding_version": "2026.04.v2-monomer-meta",
+  "eval_config": {
+    "split_mode": "grouped_sequence",
+    "baselines": true
+  },
+  "suites": {
+    "gtopdb_pairwise_binding": {
+      "skipped": false,
+      "source": "sqlite:peptides.sqlite",
+      "task": "pairwise_peptide_target_lr_on_concat_embed",
+      "split_mode": "target_heldout;group_holdout test_size=0.25 n_groups=402",
+      "n_used": 3844,
+      "n_pos": 1922,
+      "n_neg": 1922,
+      "train_n": 2853,
+      "test_n": 991,
+      "auroc": 0.4400582054145709,
+      "auprc": 0.4635859213032602,
+      "accuracy": 0.44803229061553984,
+      "embedding_version": "2026.04.v2-monomer-meta",
+      "target_embed": {
+        "kind": "hashed_char_ngrams",
+        "dim": 64,
+        "ngram": 3
+      }
+    }
+  }
+}

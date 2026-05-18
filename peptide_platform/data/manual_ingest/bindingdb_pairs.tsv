@@ -1,0 +1,4 @@
+sequence	measurement_type	value	unit	relation	target_uniprot	target_symbol	target_name	organism	assay_id
+ACDEFGHIK	KD	25	nM	=	P12345	TEST1	ExampleTarget1	human	A1
+MKWVTFISLLFLFSSAYSRGVFRRDTHKSEIAHRFKDLGE	KI	100	nM	<	Q9Y6K9	TEST2	ExampleTarget2	human	A2
+

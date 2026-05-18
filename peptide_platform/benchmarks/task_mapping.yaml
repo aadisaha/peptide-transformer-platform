@@ -1,0 +1,65 @@
+# Maps in-repo multitask heads to public / proxy benchmark tasks.
+# Use for honest reporting: "aligned" does not mean identical labels or splits.
+#
+# confidence: high | medium | low — how safe it is to treat the head score as the benchmark concept
+
+mappings:
+  - internal_head: cell_entry_likelihood
+    public_tasks:
+      - name: pLM4CPPs CPP vs non-CPP
+        benchmark_id: plm4cpps_kelm_cpp
+        relation: proxy
+        confidence: medium
+        notes: "CPP literature label vs coarse cell-entry developability bin; train embed+LR on benchmark for fair AUROC."
+
+      - name: CPPsite3-derived proxies
+        benchmark_id: cppsite3_cpp
+        relation: proxy
+        confidence: medium
+        notes: "Positives from CPPsite3; negatives often from pLM4CPPs non-CPP — not CPPsite3 native negatives."
+
+      - name: PepPCBench sequence proxy
+        benchmark_id: peppcbench_structure
+        relation: proxy
+        confidence: low
+        notes: "Binary proxy only; true PepPCBench is structure / DockQ / complex quality."
+
+  - internal_head: serum_stability_risk
+    public_tasks:
+      - name: PepMSND blood stability (median T1/2 split)
+        benchmark_id: pepmsnd_stability
+        relation: proxy
+        confidence: medium
+        notes: "Median half-life split ≠ trained trinary developability bins; zero-shot head line is approximate."
+
+  - internal_head: immunogenicity_warning
+    public_tasks:
+      - name: ToxiPep toxicity
+        benchmark_id: toxipep_toxicity_proxy
+        relation: proxy
+        confidence: low
+        notes: "Toxicity is not immunogenicity; head name is misleading for this benchmark."
+
+  - internal_head: mechanism_class
+    public_tasks:
+      - name: Custom mechanism CSV
+        benchmark_id: custom_mechanism
+        relation: aligned
+        confidence: high
+        notes: "Labels must match your ontology strings; internal only for external SOTA claims."
+
+  - internal_head: targets
+    public_tasks:
+      - name: TDC protein–peptide binding (Brown)
+        benchmark_id: tdc_peptide_protein_binding
+        relation: loose
+        confidence: low
+        notes: "Gene symbols vs pooled KD regression on peptide-only embedding — not a binding-specific head."
+
+  - internal_head: embedding_only
+    public_tasks:
+      - name: TDC Develop/tap
+        benchmark_id: tdc_develop_tap
+        relation: frozen_feature
+        confidence: medium
+        notes: "Ridge/LR on embedding; not the same as training on TDC labels end-to-end."

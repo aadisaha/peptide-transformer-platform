@@ -1,0 +1,4 @@
+sequence,measurement_type,value,unit,relation,target_uniprot,target_symbol,chembl_target_id,target_name,organism,assay_id
+ACDEFGHIK,IC50,50,nM,=,P23456,TEST3,CHEMBL1234,ExampleTarget3,human,C1
+GGGGGGGGGG,EC50,500,nM,~,Q8N158,TEST4,CHEMBL9999,ExampleTarget4,human,C2
+

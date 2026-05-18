@@ -1,0 +1,20 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.venv*/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+**/.cache/
+.env
+
+# Artifacts
+peptide_platform/data/peptides.sqlite
+peptide_platform/models/heads.pkl
+peptide_platform/data/feedback.jsonl
+
+# TDC / benchmark caches (large downloads)
+benchmarks/.cache/
+benchmarks/data/public/*.csv

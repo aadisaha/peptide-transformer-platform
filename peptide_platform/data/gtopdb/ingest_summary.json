@@ -1,0 +1,16 @@
+{
+  "peptides_loaded": 2202,
+  "seed_peptides_merged": 12,
+  "unique_targets": 401,
+  "mechanism_class_counts": {
+    "unknown": 874,
+    "agonist_like": 947,
+    "antagonist_like": 379,
+    "membrane_disruptive": 1,
+    "cargo_delivery": 1
+  },
+  "files": {
+    "peptides_csv": "/Users/aadisaha/Downloads/cs153/peptide_platform/data/gtopdb/peptides.csv",
+    "interactions_csv": "/Users/aadisaha/Downloads/cs153/peptide_platform/data/gtopdb/interactions.csv"
+  }
+}

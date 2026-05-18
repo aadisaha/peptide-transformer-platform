@@ -1,0 +1,693 @@
+{
+  "schema_version": 2,
+  "updated_at": "2026-04-13T10:59:19Z",
+  "model_snapshot": {
+    "embedding_version": "2026.04.v2-monomer-meta",
+    "combined_dim": 277,
+    "heads_relative_path": "peptide_platform/models/heads.pkl",
+    "training_data_note": "Row count in peptide_platform/data/peptides.sqlite at last train \u2014 update when you retrain."
+  },
+  "benchmarks": [
+    {
+      "id": "tdc_develop_tap",
+      "name": "TDC \u2014 Develop / tap (antibody developability)",
+      "head_mapping": "embedding baseline; not a trained property head",
+      "dataset_summary": "PyTDC 1.x `Develop` / `tap`: antibody developability (public train/test; small download). Default label is the first from TDC unless you pass `--tdc-label`.",
+      "status": "evaluated",
+      "metrics": [
+        {
+          "name": "Primary metric (task-dependent)",
+          "value": "Develop_tap; regression_ridge_on_embedding; target=CDR_Length; dataset=Develop:tap:CDR_Length; train_n=169; test_n=48; Spearman_rho=0.8083",
+          "baseline_or_ref": null,
+          "comment": "Follow TDC leaderboard metric for the chosen label (e.g. Spearman, RMSE, AUROC)."
+        }
+      ],
+      "caveats": "Antibody CDR/developability labels differ from in-house peptide `targets` supervision; leaderboard-fair comparison usually requires training on the TDC train split.",
+      "links": [
+        {
+          "label": "Therapeutics Data Commons",
+          "url": "https://tdcommons.ai/"
+        }
+      ],
+      "comparability": "related_baselines",
+      "external_comparison": {
+        "summary": "TDC Develop/tap is a real public benchmark, but in-repo we did not pin a single verified leaderboard-best score for the exact label (e.g. CDR_Length).",
+        "reference_metric": null,
+        "reference_value": null,
+        "gap_note": "Compare to TDC-reported metrics for the same label when claiming rank; our run uses frozen peptide-style embedding on antibody sequence strings.",
+        "links": [
+          {
+            "label": "Therapeutics Data Commons",
+            "url": "https://tdcommons.ai/"
+          }
+        ]
+      },
+      "split_policy": "Official PyTDC Develop/tap train/test via PyTDC get_split (not sequence-grouped in-repo).",
+      "eval_manifest": {
+        "runner": "eval_tdc_peptide_dataset",
+        "note": "Antibody sequence column embedded as peptide."
+      }
+    },
+    {
+      "id": "tdc_peptide_protein_binding",
+      "name": "TDC \u2014 protein\u2013peptide binding (Brown et al.)",
+      "head_mapping": "targets (gene symbols) \u2014 loose analogy; no binding-specific head",
+      "dataset_summary": "PyTDC `ProteinPeptide` `brown_mdm2_ace2_12ca5`: rows with numeric `expected` KD (nM) are sparse in the official train split, so the runner **pools train/valid/test**, uses **median KD** per (peptide `Sequence`, `Protein Target`), then a **random 75/25** split; Ridge on frozen peptide embedding + Spearman \u03c1 (protein context not encoded).",
+      "status": "evaluated",
+      "metrics": [
+        {
+          "name": "Spearman \u03c1 (Ridge vs log10 KD)",
+          "value": "ProteinPeptide; regression_ridge_log10_KD_nm_peptide_embed_only; dataset=brown_mdm2_ace2_12ca5; split=pooled_median_kd_per_peptide_target;grouped_sequence;grouped n_groups=32; n_pairs=32; train_n=24; test_n=8; Spearman_rho=0.4762 | baselines_Spearman aa_comp_ridge=0.4524, physio_ridge=0.5714",
+          "baseline_or_ref": null,
+          "comment": "Run `run_public_benchmarks --suite tdc --write-state` to refresh; peptide-only embedding."
+        }
+      ],
+      "caveats": "Peptide sequence alone omits protein partner and structure; n\u224832 labeled pairs after pooling and median KD \u2014 very small test set; treat Spearman as a coarse probe, not a binding leaderboard score.",
+      "links": [
+        {
+          "label": "Therapeutics Data Commons",
+          "url": "https://tdcommons.ai/"
+        }
+      ],
+      "comparability": "custom_or_proxy",
+      "external_comparison": {
+        "summary": "Official TDC protein\u2013peptide binding leaderboard targets full task setup; this repo pools splits, aggregates median KD per peptide\u2013target, and uses peptide-only embeddings.",
+        "reference_metric": null,
+        "reference_value": null,
+        "gap_note": "Not apples-to-apples with published binding SOTA; tiny labeled n after filtering.",
+        "links": [
+          {
+            "label": "TDC",
+            "url": "https://tdcommons.ai/"
+          }
+        ]
+      },
+      "split_policy": "Pooled TDC splits; median KD per (peptide,target); GroupShuffleSplit on peptide sequence (default).",
+      "eval_manifest": {
+        "test_fraction": 0.25,
+        "cli": "python -m peptide_platform.scripts.run_public_benchmarks --seed N --split-mode grouped_sequence|random_stratified [--no-baselines]",
+        "runner": "eval_tdc_protein_peptide_brown",
+        "baselines_regression": [
+          "length_ridge",
+          "aa_comp_ridge",
+          "physio_ridge"
+        ]
+      }
+    },
+    {
+      "id": "plm4cpps_kelm_cpp",
+      "name": "pLM4CPPs \u2014 CPP vs non-CPP",
+      "head_mapping": "cell_entry_likelihood",
+      "dataset_summary": "Default: full train-style CPP + Non-CPP XLSX merge (\u22485.4k rows, `cpp_plm4cpps_full_combined.csv`, needs openpyxl). `--cpp-source kelm` uses small Kelm-only CSVs (`cpp_plm4cpps_kelm_combined.csv`).",
+      "status": "evaluated",
+      "metrics": [
+        {
+          "name": "AUROC (embed + logistic, train/test split)",
+          "value": "AUROC=0.9273 (embed+LR) n=5479 pos=1399 neg=4080 | baselines_AUROC aa_comp_lr=0.8984, k3mer_lr=0.8767, length_lr=0.6461, physio_lr=0.9008",
+          "baseline_or_ref": null,
+          "comment": "See `benchmarks/data/public/SOURCES.txt` for pinned URLs; filename reflects `--cpp-source`."
+        },
+        {
+          "name": "AUROC (zero-shot P(high) cell_entry_likelihood head)",
+          "value": "AUROC=0.8838 (zero-shot cell_entry P(high))",
+          "baseline_or_ref": null,
+          "comment": "Uses heads.pkl without fine-tuning on the benchmark labels."
+        }
+      ],
+      "caveats": "Label taxonomy differs from `cell_entry_likelihood`. Expect an explicit mapping table or a proxy binary task.",
+      "links": [
+        {
+          "label": "pLM4CPPs (GitHub)",
+          "url": "https://github.com/drkumarnandan/pLM4CPPs"
+        }
+      ],
+      "comparability": "related_baselines",
+      "external_comparison": {
+        "summary": "Recent CPP papers report very high AUROC (~0.99) on some CPP benchmarks; pLM4CPPs paper emphasizes ACC/MCC on Kelm rather than AUROC on the full XLSX merge.",
+        "reference_metric": "ACC / MCC (pLM4CPPs Kelm, paper)",
+        "reference_value": "~0.901 ACC / ~0.802 MCC (order-of-magnitude; see paper)",
+        "gap_note": "Our AUROC on merged CPP vs non-CPP is strong but below top-reported AUC on some CPP suites; metrics and negatives differ.",
+        "links": [
+          {
+            "label": "pLM4CPPs",
+            "url": "https://github.com/drkumarnandan/pLM4CPPs"
+          }
+        ]
+      },
+      "split_policy": "StratifiedGroupKFold on exact sequence (default); optional random_stratified.",
+      "eval_manifest": {
+        "test_fraction": 0.25,
+        "cli": "python -m peptide_platform.scripts.run_public_benchmarks --seed N --split-mode grouped_sequence|random_stratified [--no-baselines]",
+        "runner": "eval_binary_csv",
+        "baselines": [
+          "length_lr",
+          "aa_comp_lr",
+          "physio_lr",
+          "k3mer_lr"
+        ]
+      }
+    },
+    {
+      "id": "cppsite3_cpp",
+      "name": "CPPsite3 \u2014 large-scale CPP repository",
+      "head_mapping": "cell_entry_likelihood",
+      "dataset_summary": "Automated: IIITD `Natural_CPP3_download.csv` (CPP=1, 20-AA only) balanced with pLM4CPPs non-CPP negatives (`cpp_cppsite3_natural_vs_plm4neg.csv`). Optional `--cpp-site3-csv` overrides this row with a custom pinned file.",
+      "status": "evaluated",
+      "metrics": [
+        {
+          "name": "AUROC (embed + logistic, train/test split)",
+          "value": "AUROC=0.9476 (embed+LR) n=8140 pos=4070 neg=4070 | baselines_AUROC aa_comp_lr=0.9360, k3mer_lr=0.9114, length_lr=0.6972, physio_lr=0.9290",
+          "baseline_or_ref": null,
+          "comment": "Run `run_public_benchmarks --suite cpp --write-state` (or pass `--cpp-site3-csv`)."
+        },
+        {
+          "name": "AUROC (zero-shot P(high) cell_entry_likelihood head)",
+          "value": "AUROC=0.9257 (zero-shot cell_entry P(high))",
+          "baseline_or_ref": null,
+          "comment": "Uses heads.pkl without fine-tuning on the benchmark labels."
+        }
+      ],
+      "caveats": "Negatives are not from CPPsite3; they are pLM4CPPs non-CPP sequences to form a balanced embedding+LR probe. For CPPsite-only negatives, export from CPPsite3 and use `--cpp-site3-csv`.",
+      "links": [
+        {
+          "label": "CPPsite 3.0",
+          "url": "https://webs.iiitd.edu.in/raghava/cppsite3/"
+        }
+      ],
+      "comparability": "custom_or_proxy",
+      "external_comparison": {
+        "summary": "CPPsite3 is a real CPP repository; our automated row balances natural CPPsite3 positives against pLM4CPPs non-CPP negatives (not CPPsite3\u2019s own negative protocol).",
+        "reference_metric": null,
+        "reference_value": null,
+        "gap_note": "High AUROC here supports CPP-like signal in the embedding; it is not a canonical CPPsite3 leaderboard score.",
+        "links": [
+          {
+            "label": "CPPsite 3.0",
+            "url": "https://webs.iiitd.edu.in/raghava/cppsite3/"
+          }
+        ]
+      },
+      "split_policy": "Same as pLM4CPPs CSV path (proxy negatives).",
+      "eval_manifest": {
+        "test_fraction": 0.25,
+        "cli": "python -m peptide_platform.scripts.run_public_benchmarks --seed N --split-mode grouped_sequence|random_stratified [--no-baselines]",
+        "runner": "eval_binary_csv"
+      }
+    },
+    {
+      "id": "cppsite3_non_natural_cpp",
+      "name": "CPPsite3 \u2014 non-natural CPP (20-AA scorable subset)",
+      "head_mapping": "cell_entry_likelihood",
+      "dataset_summary": "Automated: IIITD `Non_Natural_CPP3_download.csv` (CPP=1, **20-AA rows only**; X/Z/B/U and similar are skipped) balanced with pLM4CPPs non-CPP negatives (`cpp_cppsite3_non_natural_vs_plm4neg.csv`). Run `--suite cpp` or `all`.",
+      "status": "evaluated",
+      "metrics": [
+        {
+          "name": "AUROC (embed + logistic, train/test split)",
+          "value": "AUROC=0.9545 (embed+LR) n=1370 pos=685 neg=685 | baselines_AUROC aa_comp_lr=0.9366, k3mer_lr=0.8621, length_lr=0.6728, physio_lr=0.9175",
+          "baseline_or_ref": null,
+          "comment": "Run `run_public_benchmarks --suite cpp --write-state`."
+        },
+        {
+          "name": "AUROC (zero-shot P(high) cell_entry_likelihood head)",
+          "value": "AUROC=0.9218 (zero-shot cell_entry P(high))",
+          "baseline_or_ref": null,
+          "comment": "Uses heads.pkl without fine-tuning on the benchmark labels."
+        }
+      ],
+      "caveats": "Most CPPsite3 non-natural entries are not standard one-letter proteinogenic AAs; this row scores only the subset embed_peptide accepts. Negatives are still pLM4CPPs non-CPP (not from CPPsite3).",
+      "links": [
+        {
+          "label": "CPPsite 3.0 downloads",
+          "url": "https://webs.iiitd.edu.in/raghava/cppsite3/downloads.php"
+        }
+      ],
+      "comparability": "custom_or_proxy",
+      "external_comparison": {
+        "summary": "Same proxy-negative design as natural CPPsite3 row; additionally restricted to 20-AA-scorable non-natural rows only.",
+        "reference_metric": null,
+        "reference_value": null,
+        "gap_note": "Proxy task; most CPPsite3 non-natural entries are excluded from this subset.",
+        "links": [
+          {
+            "label": "CPPsite 3.0 downloads",
+            "url": "https://webs.iiitd.edu.in/raghava/cppsite3/downloads.php"
+          }
+        ]
+      },
+      "split_policy": "Same as pLM4CPPs CSV path (proxy negatives).",
+      "eval_manifest": {
+        "test_fraction": 0.25,
+        "cli": "python -m peptide_platform.scripts.run_public_benchmarks --seed N --split-mode grouped_sequence|random_stratified [--no-baselines]",
+        "runner": "eval_binary_csv"
+      }
+    },
+    {
+      "id": "pepmsnd_stability",
+      "name": "PepMSND \u2014 peptide blood stability",
+      "head_mapping": "serum_stability_risk",
+      "dataset_summary": "PepMSND Dataset.xlsx (n\u2248635): binary label = T1/2 (h) strictly below dataset median (short half-life \u2248 instability proxy).",
+      "status": "evaluated",
+      "metrics": [
+        {
+          "name": "AUROC (embed + logistic, train/test split)",
+          "value": "AUROC=0.8682 (embed+LR) n=635 pos=316 neg=319 | baselines_AUROC aa_comp_lr=0.7307, k3mer_lr=0.8565, length_lr=0.5674, physio_lr=0.7423",
+          "baseline_or_ref": null,
+          "comment": "benchmarks/data/public/pepmsnd_stability_median_t12.csv (see SOURCES.txt). Not identical to {low, medium, high} serum_stability_risk training labels."
+        },
+        {
+          "name": "AUROC (zero-shot P(high) serum_stability_risk head)",
+          "value": "AUROC=0.5000 (zero-shot serum_stability P(high))",
+          "baseline_or_ref": null,
+          "comment": "P(high) treats the trained `high` stability-risk bin as the positive score; zero-shot alignment is approximate."
+        }
+      ],
+      "caveats": "Median-split half-life is a coarse proxy; in-vivo vs in-vitro and matrix (plasma vs serum) vary across rows.",
+      "links": [
+        {
+          "label": "PepMSND (GitHub)",
+          "url": "https://github.com/hmenghu/PepMSND"
+        },
+        {
+          "label": "Digital Discovery (PepMSND paper)",
+          "url": "https://pubs.rsc.org/en/content/articlelanding/2025/dd/d5dd00118h"
+        }
+      ],
+      "comparability": "published_sota",
+      "external_comparison": {
+        "summary": "PepMSND paper reports strong model performance on blood stability (e.g. AUC ~0.912, ACC ~0.867, MCC ~0.726 on their benchmark \u2014 see paper for exact table).",
+        "reference_metric": "AUC (paper, PepMSND benchmark)",
+        "reference_value": "~0.912",
+        "gap_note": "Our median-split T1/2 proxy + embed+LR is rough vs paper setup; order-of-magnitude gap ~0.11 AUC vs cited paper AUC if taken at face value.",
+        "links": [
+          {
+            "label": "PepMSND (GitHub)",
+            "url": "https://github.com/hmenghu/PepMSND"
+          },
+          {
+            "label": "Digital Discovery (paper)",
+            "url": "https://pubs.rsc.org/en/content/articlelanding/2025/dd/d5dd00118h"
+          }
+        ]
+      },
+      "split_policy": "StratifiedGroupKFold on sequence (default).",
+      "eval_manifest": {
+        "test_fraction": 0.25,
+        "cli": "python -m peptide_platform.scripts.run_public_benchmarks --seed N --split-mode grouped_sequence|random_stratified [--no-baselines]",
+        "runner": "eval_binary_csv"
+      }
+    },
+    {
+      "id": "toxipep_toxicity_proxy",
+      "name": "ToxiPep-style peptide toxicity",
+      "head_mapping": "immunogenicity_warning (proxy only)",
+      "dataset_summary": "ToxiPep Dataset/0.9 train split (FASTA pos/neg) converted to sequence,label CSV.",
+      "status": "evaluated",
+      "metrics": [
+        {
+          "name": "AUROC (embed + logistic, train/test split)",
+          "value": "AUROC=0.8613 (embed+LR) n=7056 pos=3528 neg=3528 | baselines_AUROC aa_comp_lr=0.8529, k3mer_lr=0.8599, length_lr=0.5065, physio_lr=0.8512",
+          "baseline_or_ref": null,
+          "comment": "benchmarks/data/public/toxipep_0.9_train.csv (see benchmarks/data/public/SOURCES.txt)."
+        },
+        {
+          "name": "AUROC (zero-shot P(high) immunogenicity_warning head)",
+          "value": "AUROC=0.5000 (zero-shot immunogenicity_warning P(high))",
+          "baseline_or_ref": null,
+          "comment": "Proxy only: toxicity \u2260 immunogenicity."
+        }
+      ],
+      "caveats": "Toxicity is not immunogenicity. Prefer renaming or adding a dedicated `toxicity_risk` head if this becomes a core metric.",
+      "links": [
+        {
+          "label": "ToxiPep (GitHub)",
+          "url": "https://github.com/GGCL7/ToxiPep"
+        },
+        {
+          "label": "Scholar: ToxiPep peptide toxicity",
+          "url": "https://scholar.google.com/scholar?q=ToxiPep+peptide+toxicity"
+        }
+      ],
+      "comparability": "published_sota",
+      "external_comparison": {
+        "summary": "ToxinPred 3.0 and related work report higher AUROC on toxicity tasks (e.g. hybrid methods up to ~0.98; strong ML ~0.95; LLM setups ~0.93 \u2014 see primary literature).",
+        "reference_metric": "AUROC (independent sets, ToxinPred-class)",
+        "reference_value": "up to ~0.98 (hybrid, literature)",
+        "gap_note": "Our ToxiPep split + embed+LR is solid but below top published toxicity predictors; head mapping uses immunogenicity as a loose proxy.",
+        "links": [
+          {
+            "label": "ToxiPep (GitHub)",
+            "url": "https://github.com/GGCL7/ToxiPep"
+          }
+        ]
+      },
+      "split_policy": "StratifiedGroupKFold on sequence (default).",
+      "eval_manifest": {
+        "test_fraction": 0.25,
+        "cli": "python -m peptide_platform.scripts.run_public_benchmarks --seed N --split-mode grouped_sequence|random_stratified [--no-baselines]",
+        "runner": "eval_binary_csv"
+      }
+    },
+    {
+      "id": "custom_mechanism",
+      "name": "Custom \u2014 mechanism_class ontology",
+      "head_mapping": "mechanism_class",
+      "dataset_summary": "Bundled smoke CSV benchmarks/data/mechanism_benchmark_seed.csv (seed peptides + a few synthetic rows). Replace or pass --mechanism-csv for your held-out corpus.",
+      "status": "evaluated",
+      "metrics": [
+        {
+          "name": "Macro-F1 (embed + multinomial LR, train/test split)",
+          "value": "macro-F1=0.5758 (embed+LR) n=21 classes=5 | baseline_aaComp_macroF1=0.5371",
+          "baseline_or_ref": null,
+          "comment": "Frozen embedding; labels must match your ontology strings."
+        },
+        {
+          "name": "Accuracy (zero-shot trained mechanism_class head)",
+          "value": "accuracy=0.5455 (zero-shot mechanism_class head, same test split)",
+          "baseline_or_ref": null,
+          "comment": "Trained head reflects DB labels (after GtoPdb ingest: agonist_like / antagonist_like / unknown from interaction Type/Action)."
+        }
+      ],
+      "caveats": "Comparable only across your own versions unless you publish the corpus. If training data collapses to one mechanism label, the head becomes constant and this row is skipped.",
+      "links": [],
+      "comparability": "custom_or_proxy",
+      "external_comparison": {
+        "summary": "Internal mechanism_class ontology and bundled/held-out CSV; no external SOTA scalar.",
+        "reference_metric": null,
+        "reference_value": null,
+        "gap_note": "Use only for internal iteration and versioning.",
+        "links": []
+      },
+      "split_policy": "StratifiedGroupKFold on seq|helm key (default).",
+      "eval_manifest": {
+        "test_fraction": 0.25,
+        "cli": "python -m peptide_platform.scripts.run_public_benchmarks --seed N --split-mode grouped_sequence|random_stratified [--no-baselines]",
+        "runner": "eval_mechanism_csv",
+        "baselines": [
+          "macroF1_multinomial_LR_aa_composition"
+        ]
+      }
+    },
+    {
+      "id": "peppcbench_structure",
+      "name": "PepPCBench \u2014 protein\u2013peptide complex structure",
+      "head_mapping": "cell_entry_likelihood (sequence proxy only)",
+      "dataset_summary": "Automated **sequence proxy**: GitHub `job_list.csv` + RCSB FASTA peptide chains (`peppcbench_peptides_from_pdb.csv`), balanced vs pLM4CPPs non-CPP (`peppcbench_peptides_vs_plm4neg.csv`). Run `--suite peppcbench` or `all`. Optional **`--peppcbench-dockq-csv`** (or env **`PEPPCBENCH_DOCKQ_CSV`**) ingests mean DockQ from PepPCBench `evaluate/cal_dockq.py` output (e.g. `results/af3_dockq.csv`) into the third metric slot.",
+      "status": "evaluated",
+      "metrics": [
+        {
+          "name": "AUROC (embed + LR; PepPCBench peptides vs pLM4CPPs non-CPP)",
+          "value": "AUROC=0.7369 (embed+LR) n=492 pos=246 neg=246 | baselines_AUROC aa_comp_lr=0.5854, k3mer_lr=0.5828, length_lr=0.7438, physio_lr=0.7840",
+          "baseline_or_ref": null,
+          "comment": "Coarse retrieval-style probe; not PepPCBench DockQ / lDDT."
+        },
+        {
+          "name": "AUROC (zero-shot cell_entry P(high), same split)",
+          "value": "AUROC=0.5153 (zero-shot cell_entry P(high))",
+          "baseline_or_ref": null,
+          "comment": "Uses heads.pkl without fine-tuning on proxy labels."
+        },
+        {
+          "name": "DockQ summary (from PepPCBench evaluate pipeline)",
+          "value": null,
+          "baseline_or_ref": null,
+          "comment": "Pass `--peppcbench-dockq-csv path/to/af3_dockq.csv` (or set PEPPCBENCH_DOCKQ_CSV) when running `--suite peppcbench`; produced by PepPCBench `evaluate/cal_dockq.py` after predicted complexes exist."
+        }
+      ],
+      "caveats": "Peptide sequences from PDB FASTA omit full complex context; true structure metrics need AF3/colabfold outputs and PepPCBench tooling.",
+      "links": [
+        {
+          "label": "PepPCBench (GitHub)",
+          "url": "https://github.com/zhaisilong/PepPCBench"
+        },
+        {
+          "label": "Scholar: PepPCBench",
+          "url": "https://scholar.google.com/scholar?q=PepPCBench+protein+peptide+complex"
+        }
+      ],
+      "comparability": "custom_or_proxy",
+      "external_comparison": {
+        "summary": "PepPCBench SOTA discussion targets structure quality (e.g. DockQ, lDDT, AF3-class models); our primary metric is a sequence proxy (peptides vs non-CPP).",
+        "reference_metric": "Structure metrics (literature)",
+        "reference_value": null,
+        "gap_note": "Do not compare proxy AUROC to AlphaFold3-class complex SOTA.",
+        "links": [
+          {
+            "label": "PepPCBench",
+            "url": "https://github.com/zhaisilong/PepPCBench"
+          }
+        ]
+      },
+      "split_policy": "StratifiedGroupKFold on sequence for proxy AUROC (default).",
+      "eval_manifest": {
+        "test_fraction": 0.25,
+        "cli": "python -m peptide_platform.scripts.run_public_benchmarks --seed N --split-mode grouped_sequence|random_stratified [--no-baselines]",
+        "runner": "eval_binary_csv",
+        "note": "Structure metrics optional via DockQ CSV."
+      }
+    },
+    {
+      "id": "gtopdb_pair_binding_target_heldout",
+      "name": "GtoPdb \u2014 peptide\u2013target pairs (target-held-out)",
+      "head_mapping": "targets (gene symbols); pairwise LR baseline on peptide_embed + target_symbol_embed",
+      "dataset_summary": "Local SQLite-derived benchmark from `peptide_target_pairs` (positives) plus 1:1 sampled unknown negatives over observed GtoPdb target symbols. Evaluates generalization to **unseen targets** by holding out `target_symbol` groups.",
+      "status": "evaluated",
+      "metrics": [
+        {
+          "name": "AUROC/AUPRC (pairwise LR on concatenated features)",
+          "value": "GtoPdb_pairs; pairwise_peptide_target_lr_on_concat_embed; split=target_heldout;group_holdout test_size=0.25 n_groups=402; n=3844; train_n=2853; test_n=991; AUROC=0.4401; AUPRC=0.4636; acc@0.5=0.4480",
+          "baseline_or_ref": null,
+          "comment": "Run `python -m peptide_platform.scripts.run_public_benchmarks --suite gtopdb_pairs --pair-split-mode target_heldout --write-state`."
+        }
+      ],
+      "caveats": "Negatives are sampled unknown pairs (not confirmed non-binders). Target identity is represented by hashed gene-symbol character n-grams (proxy; not protein-sequence-aware).",
+      "links": [
+        {
+          "label": "Guide to PHARMACOLOGY (GtoPdb)",
+          "url": "https://www.guidetopharmacology.org/"
+        }
+      ],
+      "comparability": "custom_or_proxy",
+      "external_comparison": {
+        "summary": "Internal, DB-derived pairwise benchmark to track target-conditional signal; not directly comparable to external binding leaderboards.",
+        "reference_metric": null,
+        "reference_value": null,
+        "gap_note": "Use for relative tracking across embedding versions; upgrade target representation to protein-sequence embeddings for stronger claims.",
+        "links": [
+          {
+            "label": "GtoPdb",
+            "url": "https://www.guidetopharmacology.org/"
+          }
+        ]
+      },
+      "split_policy": "Binary pair classification from local SQLite `peptide_target_pairs` with 1:1 sampled unknown negatives; group-holdout by target_symbol (unseen targets).",
+      "eval_manifest": {
+        "test_fraction": 0.25,
+        "cli": "python -m peptide_platform.scripts.run_public_benchmarks --seed N --pair-split-mode target_heldout --negatives-per-positive 1 --write-state",
+        "runner": "eval_gtopdb_pairwise_binding_from_sqlite",
+        "split_mode": "target_heldout",
+        "negatives": "sampled_unknown_pairs_1to1",
+        "features": [
+          "embed_peptide_combined",
+          "hashed_char_ngrams_target_symbol"
+        ]
+      }
+    },
+    {
+      "id": "gtopdb_pair_binding_peptide_heldout",
+      "name": "GtoPdb \u2014 peptide\u2013target pairs (peptide-held-out)",
+      "head_mapping": "targets (gene symbols); pairwise LR baseline on peptide_embed + target_symbol_embed",
+      "dataset_summary": "Same as `gtopdb_pair_binding_target_heldout`, but evaluates generalization to **unseen peptides** by holding out `peptide_id` groups.",
+      "status": "evaluated",
+      "metrics": [
+        {
+          "name": "AUROC/AUPRC (pairwise LR on concatenated features)",
+          "value": "GtoPdb_pairs; pairwise_peptide_target_lr_on_concat_embed; split=peptide_heldout;group_holdout test_size=0.25 n_groups=1207; n=3844; train_n=2928; test_n=916; AUROC=0.6909; AUPRC=0.6543; acc@0.5=0.6485",
+          "baseline_or_ref": null,
+          "comment": "Run `python -m peptide_platform.scripts.run_public_benchmarks --suite gtopdb_pairs --pair-split-mode peptide_heldout --write-state`."
+        }
+      ],
+      "caveats": "Negatives are sampled unknown pairs (not confirmed non-binders). Target identity is represented by hashed gene-symbol character n-grams (proxy; not protein-sequence-aware).",
+      "links": [
+        {
+          "label": "Guide to PHARMACOLOGY (GtoPdb)",
+          "url": "https://www.guidetopharmacology.org/"
+        }
+      ],
+      "comparability": "custom_or_proxy",
+      "external_comparison": {
+        "summary": "Internal, DB-derived pairwise benchmark to track target-conditional signal; not directly comparable to external binding leaderboards.",
+        "reference_metric": null,
+        "reference_value": null,
+        "gap_note": "Use for relative tracking across embedding versions; upgrade target representation to protein-sequence embeddings for stronger claims.",
+        "links": [
+          {
+            "label": "GtoPdb",
+            "url": "https://www.guidetopharmacology.org/"
+          }
+        ]
+      },
+      "split_policy": "Binary pair classification from local SQLite `peptide_target_pairs` with 1:1 sampled unknown negatives; group-holdout by peptide_id (unseen peptides).",
+      "eval_manifest": {
+        "test_fraction": 0.25,
+        "cli": "python -m peptide_platform.scripts.run_public_benchmarks --seed N --pair-split-mode peptide_heldout --negatives-per-positive 1 --write-state",
+        "runner": "eval_gtopdb_pairwise_binding_from_sqlite",
+        "split_mode": "peptide_heldout",
+        "negatives": "sampled_unknown_pairs_1to1",
+        "features": [
+          "embed_peptide_combined",
+          "hashed_char_ngrams_target_symbol"
+        ]
+      }
+    },
+    {
+      "id": "ppb_ibm_classification_proxy",
+      "name": "IBM downstream \u2014 cyclic classification bundle (PPB-adjacent)",
+      "head_mapping": "cell_entry_likelihood (shared probe across tasks)",
+      "dataset_summary": "Apache-2.0 `PeptideGeneralizationBenchmarks` cyclic (c-) tasks: `c-cpp.csv` (labels), `c-antibacterial.csv` (Y), `c-antiviral.csv` (Y); random stratified train/test like other CSV benchmarks.",
+      "status": "evaluated",
+      "metrics": [
+        {
+          "name": "c-cpp (binary)",
+          "value": "c_cpp: AUROC_LR=0.8929 n=2324 pos=1162 neg=1162 | baselines_AUROC aa_comp_lr=0.8637, k3mer_lr=0.8360, length_lr=0.6315, physio_lr=0.8670",
+          "baseline_or_ref": null,
+          "comment": "IBM downstream_data/c-cpp.csv"
+        },
+        {
+          "name": "c-antibacterial (binary)",
+          "value": "c_antibacterial: AUROC_LR=0.7910 n=8000 pos=4874 neg=3126 | baselines_AUROC aa_comp_lr=0.7893, k3mer_lr=0.8094, length_lr=0.5053, physio_lr=0.7701",
+          "baseline_or_ref": null,
+          "comment": "IBM downstream_data/c-antibacterial.csv"
+        },
+        {
+          "name": "c-antiviral (binary)",
+          "value": "c_antiviral: AUROC_LR=0.7451 n=4754 pos=2850 neg=1904 | baselines_AUROC aa_comp_lr=0.6621, k3mer_lr=0.7558, length_lr=0.4719, physio_lr=0.6965",
+          "baseline_or_ref": null,
+          "comment": "IBM downstream_data/c-antiviral.csv"
+        }
+      ],
+      "caveats": "Not identical to molmatrix PPB portal splits; IBM files use their own labels and row filters. Large files are row-capped via `--max-binary-rows`.",
+      "links": [
+        {
+          "label": "IBM PeptideGeneralizationBenchmarks",
+          "url": "https://github.com/IBM/PeptideGeneralizationBenchmarks"
+        }
+      ],
+      "comparability": "related_baselines",
+      "external_comparison": {
+        "summary": "IBM PeptideGeneralizationBenchmarks and PPB literature emphasize large pretrained models on multi-dataset peptide property tasks; no single pinned scalar for each downstream CSV here.",
+        "reference_metric": null,
+        "reference_value": null,
+        "gap_note": "Good internal transfer probe; compare only to baselines trained on the same IBM files and splits.",
+        "links": [
+          {
+            "label": "IBM PeptideGeneralizationBenchmarks",
+            "url": "https://github.com/IBM/PeptideGeneralizationBenchmarks"
+          }
+        ]
+      },
+      "split_policy": "Per IBM CSV; StratifiedGroupKFold on sequence (default).",
+      "eval_manifest": {
+        "test_fraction": 0.25,
+        "cli": "python -m peptide_platform.scripts.run_public_benchmarks --seed N --split-mode grouped_sequence|random_stratified [--no-baselines]",
+        "runner": "eval_binary_csv"
+      }
+    },
+    {
+      "id": "ppb_ibm_binding_downstream",
+      "name": "IBM downstream \u2014 c-binding (PPB-adjacent regression)",
+      "head_mapping": "No dedicated head; Ridge on frozen embedding vs continuous `labels`",
+      "dataset_summary": "IBM PeptideGeneralizationBenchmarks `downstream_data/c-binding.csv` cached as `ppb_ibm_c_binding.csv` (`sequence`, float `labels`); random 75/25 train/test (no official split; cap via `--max-binary-rows`).",
+      "status": "evaluated",
+      "metrics": [
+        {
+          "name": "Spearman \u03c1 (Ridge on embedding, held-out split)",
+          "value": "Spearman_rho=0.2870; regression_ridge_on_embedding; train_n=757; test_n=245; IBM_PeptideGeneralizationBenchmarks/downstream_data/c-binding.csv | baselines_Spearman aa_comp_ridge=0.3412, length_ridge=0.3246, physio_ridge=0.3949",
+          "baseline_or_ref": null,
+          "comment": "Apache-2.0 public file; not the full PPB portal suite (see ppb_watchlist)."
+        }
+      ],
+      "caveats": "Random split and label semantics follow the IBM file; compare runs only with the same seed and row cap.",
+      "links": [
+        {
+          "label": "IBM PeptideGeneralizationBenchmarks",
+          "url": "https://github.com/IBM/PeptideGeneralizationBenchmarks"
+        }
+      ],
+      "comparability": "related_baselines",
+      "external_comparison": {
+        "summary": "Same family as PPB/IBM peptide property evaluation; c-binding.csv has no official in-repo leaderboard scalar.",
+        "reference_metric": null,
+        "reference_value": null,
+        "gap_note": "Default sequence-grouped split + row cap; use for relative tracking across embedding versions.",
+        "links": [
+          {
+            "label": "IBM PeptideGeneralizationBenchmarks",
+            "url": "https://github.com/IBM/PeptideGeneralizationBenchmarks"
+          }
+        ]
+      },
+      "split_policy": "GroupShuffleSplit on sequence (default); Ridge Spearman vs labels.",
+      "eval_manifest": {
+        "test_fraction": 0.25,
+        "cli": "python -m peptide_platform.scripts.run_public_benchmarks --seed N --split-mode grouped_sequence|random_stratified [--no-baselines]",
+        "runner": "eval_ppb_ibm_binding_csv",
+        "baselines_regression": [
+          "length_ridge",
+          "aa_comp_ridge",
+          "physio_ridge"
+        ]
+      }
+    },
+    {
+      "id": "ppb_watchlist",
+      "name": "Peptide Property Benchmark (PPB) \u2014 umbrella suite",
+      "head_mapping": "peptide_class, target_family, developability proxies (task-specific)",
+      "dataset_summary": "Official **ppb.molmatrix.com** 15-task portal is not scraped here; this row tracks umbrella status. Related **IBM downstream** classification + binding runs are merged into `ppb_ibm_classification_proxy` and `ppb_ibm_binding_downstream`.",
+      "status": "partial",
+      "metrics": [
+        {
+          "name": "Portal automation",
+          "value": "PPB portal (15 tasks) not automated here; IBM PeptideGeneralizationBenchmarks cyclic subset evaluated under ppb_ibm_classification_proxy (+ binding under ppb_ibm_binding_downstream).",
+          "baseline_or_ref": null,
+          "comment": "Pin portal/paper version; use IBM + in-repo suites for reproducible numbers until portal bulk export is wired."
+        }
+      ],
+      "caveats": "Evolving resource; task definitions may change between portal / paper versions.",
+      "links": [
+        {
+          "label": "PPB portal (molmatrix)",
+          "url": "http://ppb.molmatrix.com/index.html"
+        },
+        {
+          "label": "bioRxiv: systematic peptide property benchmark",
+          "url": "https://www.biorxiv.org/content/10.64898/2026.02.09.704773"
+        },
+        {
+          "label": "IBM PeptideGeneralizationBenchmarks (related code)",
+          "url": "https://github.com/IBM/PeptideGeneralizationBenchmarks"
+        }
+      ],
+      "comparability": "related_baselines",
+      "external_comparison": {
+        "summary": "PPB portal aggregates many tasks; large pretrained models tend to lead on standardized peptide property benchmarks (see PPB preprint).",
+        "reference_metric": null,
+        "reference_value": null,
+        "gap_note": "No single scalar; automate portal exports or cite paper aggregates when making claims.",
+        "links": [
+          {
+            "label": "PPB portal",
+            "url": "http://ppb.molmatrix.com/index.html"
+          },
+          {
+            "label": "PPB (bioRxiv)",
+            "url": "https://www.biorxiv.org/content/10.64898/2026.02.09.704773"
+          }
+        ]
+      },
+      "split_policy": "Umbrella row; see IBM + portal tasks for real splits.",
+      "eval_manifest": {
+        "runner": "n/a"
+      }
+    }
+  ]
+}

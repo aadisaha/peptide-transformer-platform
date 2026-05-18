@@ -1,0 +1,31 @@
+{
+  "db_path": "/Users/aadisaha/Downloads/cs153/peptide_platform/data/peptides.sqlite",
+  "sources": [
+    "gtopdb",
+    "cppsite3",
+    "apd",
+    "dbaasp",
+    "satpdb",
+    "iedb",
+    "tdc",
+    "ibm_pgb"
+  ],
+  "input_peptides": 262966,
+  "unique_peptides": 229730,
+  "merged_peptides": 33236,
+  "target_pairs_added": 1922,
+  "numeric_labels_added": 1034,
+  "source_provenance_counts": {
+    "gtopdb": 2190,
+    "satpdb": 27964,
+    "ibm_pgb": 17935,
+    "apd": 8076,
+    "iedb": 200000,
+    "cppsite3": 6769,
+    "tdc": 32
+  },
+  "supervision_tier_counts": {
+    "database_annotation": 31401,
+    "weak_metadata": 198329
+  }
+}
